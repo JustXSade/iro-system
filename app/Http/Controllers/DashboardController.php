@@ -7,7 +7,9 @@ use App\Models\Player;
 use App\Models\Payment;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
+
 
 class DashboardController extends Controller
 {
@@ -175,7 +177,7 @@ class DashboardController extends Controller
     public function directoryIndex(Request $request)
     {
         $search = $request->query('search');
-        
+
         $players = Player::when($search, function ($query, $search) {
             return $query->where('name', 'LIKE', '%' . $search . '%');
         })->orderBy('name')->get();
@@ -186,7 +188,7 @@ class DashboardController extends Controller
     public function playerDetails($id)
     {
         $player = Player::findOrFail($id);
-        
+
         return response()->json([
             'id' => $player->id,
             'name' => $player->name,
@@ -205,7 +207,7 @@ class DashboardController extends Controller
 
         try {
             $player = Player::lockForUpdate()->findOrFail($request->player_id);
-            
+
             $dueAmount = $player->balance < 0 ? abs($player->balance) : 0;
 
             if ($dueAmount == 0) {
@@ -231,5 +233,124 @@ class DashboardController extends Controller
             DB::rollBack();
             return back()->withErrors(['error' => $e->getMessage()]);
         }
+    }
+
+    public function historyIndex(Request $request)
+    {
+        $selectedDate = $request->query('date', $this->getGameDate());
+        $search = $request->query('search');
+
+        // Summaries for the selected date (Not affected by search)
+        $allDayTransactions = Transaction::where('game_date', $selectedDate)->get();
+        $totalRevenue = $allDayTransactions->sum('total_amount');
+        $totalBoxes = $allDayTransactions->sum('quantity');
+        $cashCollected = Payment::whereDate('created_at', $selectedDate)->sum('amount');
+
+        // 1. Fetch & Group Transactions (With Search)
+        $txQuery = Transaction::with('player')->where('game_date', $selectedDate);
+        if ($search) {
+            $txQuery->whereHas('player', function ($q) use ($search) {
+                $q->where('name', 'LIKE', '%' . $search . '%');
+            });
+        }
+        $rawTransactions = $txQuery->latest()->get();
+
+        // Group by Player and Exact Minute (Same as Dashboard)
+        $groupedTransactions = $rawTransactions->groupBy(function ($item) {
+            return $item->player_id . '-' . $item->created_at->format('Y-m-d H:i');
+        })->map(function ($group) {
+            $boxes = [];
+            foreach ($group as $item) {
+                $boxes[] = str_pad($item->box_number, 2, '0', STR_PAD_LEFT) . ' (x' . $item->quantity . ')';
+            }
+            return (object) [
+                'created_at' => $group->first()->created_at,
+                'player' => $group->first()->player,
+                'combined_boxes' => implode(', ', $boxes),
+                'total_amount' => $group->sum('total_amount'),
+            ];
+        })->values();
+
+        // Manually Paginate the grouped collection
+        $txPage = $request->input('tx_page', 1);
+        $txPerPage = 20;
+        $transactions = new LengthAwarePaginator(
+            $groupedTransactions->forPage($txPage, $txPerPage),
+            $groupedTransactions->count(),
+            $txPerPage,
+            $txPage,
+            ['path' => $request->url(), 'query' => $request->query(), 'pageName' => 'tx_page']
+        );
+
+        // 2. Fetch Payments (With Search)
+        $payQuery = Payment::with('player')->whereDate('created_at', $selectedDate);
+        if ($search) {
+            $payQuery->whereHas('player', function ($q) use ($search) {
+                $q->where('name', 'LIKE', '%' . $search . '%');
+            });
+        }
+        $payments = $payQuery->latest()->paginate(20, ['*'], 'pay_page')->appends($request->query());
+
+        return view('history', compact(
+            'selectedDate',
+            'totalRevenue',
+            'totalBoxes',
+            'cashCollected',
+            'transactions',
+            'payments',
+            'search'
+        ));
+    }
+
+    public function playerProfile(Request $request)
+    {
+        $playerId = $request->query('player_id');
+        
+        $player = null;
+        $transactions = collect();
+        $payments = collect();
+        $lifetimeSpent = 0;
+        $totalGames = 0;
+
+        if ($playerId) {
+            $player = Player::findOrFail($playerId);
+
+            $lifetimeSpent = Transaction::where('player_id', $playerId)->sum('total_amount');
+            
+            $totalGames = Transaction::where('player_id', $playerId)->distinct('game_date')->count('game_date');
+
+            $rawTransactions = Transaction::where('player_id', $playerId)->latest()->get();
+            $groupedTransactions = $rawTransactions->groupBy(function ($item) {
+                return $item->created_at->format('Y-m-d H:i');
+            })->map(function ($group) {
+                $boxes = [];
+                foreach ($group as $item) {
+                    $boxes[] = str_pad($item->box_number, 2, '0', STR_PAD_LEFT) . ' (x' . $item->quantity . ')';
+                }
+                return (object) [
+                    'created_at' => $group->first()->created_at,
+                    'game_date' => $group->first()->game_date,
+                    'combined_boxes' => implode(', ', $boxes),
+                    'total_amount' => $group->sum('total_amount'),
+                ];
+            })->values();
+
+            $txPage = $request->input('tx_page', 1);
+            $txPerPage = 20;
+            $transactions = new LengthAwarePaginator(
+                $groupedTransactions->forPage($txPage, $txPerPage),
+                $groupedTransactions->count(),
+                $txPerPage,
+                $txPage,
+                ['path' => $request->url(), 'query' => $request->query(), 'pageName' => 'tx_page']
+            );
+
+            $payments = Payment::where('player_id', $playerId)
+                ->latest()
+                ->paginate(20, ['*'], 'pay_page')
+                ->appends($request->query());
+        }
+
+        return view('player-profile', compact('player', 'transactions', 'payments', 'lifetimeSpent', 'totalGames'));
     }
 }

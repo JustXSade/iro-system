@@ -39,11 +39,11 @@
                 History
             </a>
 
-            <!-- Profile Link -->
-            <a href="{{ url('/profile') }}" 
+            <!-- Player Profile Link -->
+            <a href="{{ url('/player-profile') }}" 
                class="nav-link inline-block px-6 py-2 rounded-full text-base transition-colors border 
-               {{ request()->is('profile') ? 'bg-violet-500 border-violet-600 font-semibold text-white shadow-md' : 'border-transparent font-medium text-slate-600 hover:text-violet-700 hover:bg-violet-50/50' }}">
-                Profile
+               {{ request()->is('player-profile') ? 'bg-violet-500 border-violet-600 font-semibold text-white shadow-md' : 'border-transparent font-medium text-slate-600 hover:text-violet-700 hover:bg-violet-50/50' }}">
+                Player Profile
             </a>
 
         </div>

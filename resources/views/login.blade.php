@@ -38,8 +38,8 @@
             <a href="{{ url('/history') }}" class="nav-link px-6 py-2.5 rounded-full text-base transition-colors font-medium text-slate-600 hover:text-purple-700 hover:bg-purple-100/50">
                 History
             </a>
-            <a href="{{ url('/profile') }}" class="nav-link px-6 py-2.5 rounded-full text-base transition-colors font-medium text-slate-600 hover:text-purple-700 hover:bg-purple-100/50">
-                Profile
+            <a href="{{ url('/player-profile') }}" class="nav-link px-6 py-2.5 rounded-full text-base transition-colors font-medium text-slate-600 hover:text-purple-700 hover:bg-purple-100/50">
+                Player Profile
             </a>
 
         </div>

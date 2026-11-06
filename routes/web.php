@@ -13,13 +13,9 @@ Route::get('/directory', [DashboardController::class, 'directoryIndex']);
 Route::get('/api/players/{id}/details', [DashboardController::class, 'playerDetails']);
 Route::post('/settle-debt', [DashboardController::class, 'settleDebt']);
 
-Route::get('/history', function () {
-    return view('history');
-});
+Route::get('/history', [DashboardController::class, 'historyIndex']);
 
-Route::get('/profile', function () {
-    return view('profile');
-});
+Route::get('/player-profile', [DashboardController::class, 'playerProfile']);
 
 // Player Search Route for Autocomplete
 Route::get('/players/search', [DashboardController::class, 'searchPlayers']);
