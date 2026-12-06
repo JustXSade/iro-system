@@ -19,3 +19,6 @@ Route::get('/player-profile', [DashboardController::class, 'playerProfile']);
 
 // Player Search Route for Autocomplete
 Route::get('/players/search', [DashboardController::class, 'searchPlayers']);
+
+Route::post('/players/opening-debt', [DashboardController::class, 'addOpeningDebt']);
+Route::post('/settings/reset-time', [DashboardController::class, 'updateResetTime']);

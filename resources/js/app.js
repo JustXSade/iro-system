@@ -3,9 +3,6 @@ import { gsap } from 'gsap';
 
 window.gsap = gsap;
 
-import './bootstrap';
-// GSAP කෙලින්ම import කරනවා
-import { gsap } from 'gsap';
 
 document.addEventListener('DOMContentLoaded', () => {
     // Nav links ටික අල්ලගන්නවා

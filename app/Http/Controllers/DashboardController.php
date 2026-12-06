@@ -10,101 +10,158 @@ use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 
-
 class DashboardController extends Controller
 {
-    // Helper method to enforce the 8 PM reset rule
-    private function getGameDate()
+    // Read the configured daily reset time (default: 20:00 / 8:00 PM)
+    private function getResetTime(): string
+    {
+        $path = storage_path('app/game_settings.json');
+
+        if (file_exists($path)) {
+            $data = json_decode(file_get_contents($path), true);
+            if (!empty($data['reset_time']) && preg_match('/^\d{2}:\d{2}$/', $data['reset_time'])) {
+                return $data['reset_time'];
+            }
+        }
+
+        return '20:00';
+    }
+
+    // Determine the active game date based on the configured reset time
+    private function getGameDate(): string
     {
         $now = Carbon::now();
-        return $now->hour >= 20 ? $now->toDateString() : $now->subDay()->toDateString();
+        $resetTime = $this->getResetTime();
+        [$hour, $minute] = array_map('intval', explode(':', $resetTime));
+        $cutoff = $now->copy()->setTime($hour, $minute, 0);
+
+        return $now->greaterThanOrEqualTo($cutoff)
+            ? $now->toDateString()
+            : $now->copy()->subDay()->toDateString();
+    }
+
+    // Get the exact 24-hour start and end timestamps for a given game date
+    private function getGameWindow(string $gameDate): array
+    {
+        $resetTime = $this->getResetTime();
+        [$hour, $minute] = array_map('intval', explode(':', $resetTime));
+
+        $start = Carbon::parse($gameDate)->setTime($hour, $minute, 0);
+        $end = $start->copy()->addDay()->subSecond();
+
+        return [$start, $end];
+    }
+
+    // Update the daily square sheet start/reset time
+    public function updateResetTime(Request $request)
+    {
+        $request->validate([
+            'reset_time' => 'required|date_format:H:i',
+        ]);
+
+        $path = storage_path('app/game_settings.json');
+        file_put_contents($path, json_encode([
+            'reset_time' => $request->reset_time,
+        ], JSON_PRETTY_PRINT));
+
+        $formattedTime = Carbon::createFromFormat('H:i', $request->reset_time)->format('h:i A');
+
+        return back()->with('success', "Daily sheet start time updated to {$formattedTime}!");
     }
 
     public function index()
     {
         $gameDate = $this->getGameDate();
+        $resetTime = $this->getResetTime();
 
-        // Fetch raw transactions for the day
+        // Fetch raw transactions for the current game date
         $rawTransactions = Transaction::with('player')
             ->where('game_date', $gameDate)
             ->latest()
             ->get();
 
-        // Group transactions by Player AND by the exact Minute they were created
-        // This combines multiple boxes bought at the same time into one row
+        // Group transactions by player and exact creation minute
         $transactions = $rawTransactions->groupBy(function ($item) {
             return $item->player_id . '-' . $item->created_at->format('Y-m-d H:i');
         })->map(function ($group) {
-            // Combine all box details for this grouped transaction
             $boxes = [];
             foreach ($group as $item) {
-                $boxes[] = $item->box_number . ' (x' . $item->quantity . ')';
+                $boxes[] = str_pad($item->box_number, 2, '0', STR_PAD_LEFT) . ' (x' . $item->quantity . ')';
             }
 
             return (object) [
                 'created_at' => $group->first()->created_at,
                 'player' => $group->first()->player,
-                'combined_boxes' => implode(', ', $boxes), // e.g., "15 (x4), 20 (x3)"
+                'combined_boxes' => implode(', ', $boxes),
                 'total_amount' => $group->sum('total_amount'),
             ];
-        })->values(); // Reset array keys
+        })->values();
 
         // Summary calculations
         $totalRevenue = $rawTransactions->sum('total_amount');
-        $cashCollected = Payment::whereDate('created_at', \Carbon\Carbon::today())->sum('amount');
-        $totalNaya = Player::where('balance', '<', 0)->sum('balance') * -1;
+        [$windowStart, $windowEnd] = $this->getGameWindow($gameDate);
+        $cashCollected = Payment::whereBetween('created_at', [$windowStart, $windowEnd])->sum('amount');
+        $dailyPending = max(0, $totalRevenue - $cashCollected);
         $totalBoxes = $rawTransactions->sum('quantity');
 
-        // Live Board Stats
+        // Live board stats (00-99)
         $boxStats = Transaction::where('game_date', $gameDate)
             ->selectRaw('box_number, SUM(quantity) as total_sold')
             ->groupBy('box_number')
             ->pluck('total_sold', 'box_number')
             ->toArray();
 
+        // Build per-player daily summaries for WhatsApp clipboard copy
+        $playerDailySummaries = $this->buildPlayerDailySummaries($rawTransactions, $gameDate);
+
         return view('dashboard', compact(
             'transactions',
             'totalRevenue',
             'cashCollected',
-            'totalNaya',
+            'dailyPending',
             'totalBoxes',
-            'boxStats'
+            'boxStats',
+            'gameDate',
+            'resetTime',
+            'playerDailySummaries'
         ));
     }
 
     public function store(Request $request)
     {
-        // 1. Data Validation
+        // Validate form inputs
         $request->validate([
             'player_name' => 'required|string|max:255',
             'box_number' => 'required|array',
-            'box_number.*' => 'required|integer|min:1|max:100',
+            'box_number.*' => 'required|integer|min:0|max:99',
             'quantity' => 'required|array',
-            'quantity.*' => 'required|integer|min:1',
+            'quantity.*' => 'required|integer|min:1|max:20',
             'cash_paid' => 'required|numeric|min:0',
         ]);
 
         $gameDate = $this->getGameDate();
-        $unitPrice = 100; // Box එකක මිල මෙතැනින් වෙනස් කරන්න
+        $unitPrice = 100; // Price per single sheet
 
         DB::beginTransaction();
 
         try {
-            // Find existing Player or Create a new one
+            $playerName = trim($request->player_name);
+
+            // Find existing player or create a new record
             $player = Player::firstOrCreate(
-                ['name' => $request->player_name],
+                ['name' => $playerName],
                 ['balance' => 0]
             );
 
             $totalGameCost = 0;
 
-            // Process each Box Transaction
+            // Process each box transaction
             foreach ($request->box_number as $index => $boxNo) {
                 $qty = $request->quantity[$index];
                 $cost = $qty * $unitPrice;
                 $totalGameCost += $cost;
 
-                // Check availability (Max 20 sheets per box limit)
+                // Enforce the 20-sheet maximum limit per box
                 $soldQty = Transaction::where('game_date', $gameDate)
                     ->where('box_number', $boxNo)
                     ->lockForUpdate()
@@ -116,7 +173,6 @@ class DashboardController extends Controller
                     throw new \Exception("Box No {$boxNo} only has {$available} sheets available.");
                 }
 
-                // Insert Transaction
                 Transaction::create([
                     'game_date' => $gameDate,
                     'player_id' => $player->id,
@@ -126,17 +182,15 @@ class DashboardController extends Controller
                 ]);
             }
 
-            // NEW: Prevent Advance Payments and Human Typing Errors
-            // Calculate total past debt (convert negative to positive for calculation)
+            // Restrict overpayments exceeding total bill plus prior debt
             $pastDebt = $player->balance < 0 ? abs($player->balance) : 0;
             $maximumPayable = $totalGameCost + $pastDebt;
 
-            // Block if cash paid is greater than total owed
             if ($request->cash_paid > $maximumPayable) {
                 throw new \Exception("Overpayment restricted. Total Due is Rs. {$maximumPayable} (Bill: Rs. {$totalGameCost} + Debt: Rs. {$pastDebt}). Advance payments are not allowed.");
             }
 
-            // Save Payment if cash was provided
+            // Record payment if cash was received
             if ($request->cash_paid > 0) {
                 Payment::create([
                     'player_id' => $player->id,
@@ -145,7 +199,7 @@ class DashboardController extends Controller
                 ]);
             }
 
-            // Update Player Wallet Balance
+            // Update player balance
             $player->balance = $player->balance - $totalGameCost + $request->cash_paid;
             $player->save();
 
@@ -157,7 +211,7 @@ class DashboardController extends Controller
         }
     }
 
-    // Search Players for Autocomplete
+    // Search players for autocomplete dropdowns
     public function searchPlayers(Request $request)
     {
         $query = $request->get('q');
@@ -166,7 +220,6 @@ class DashboardController extends Controller
             return response()->json([]);
         }
 
-        // Search by name (case-insensitive) and limit to 10 results
         $players = Player::where('name', 'LIKE', '%' . $query . '%')
             ->limit(10)
             ->get(['id', 'name', 'balance']);
@@ -182,7 +235,10 @@ class DashboardController extends Controller
             return $query->where('name', 'LIKE', '%' . $search . '%');
         })->orderBy('name')->get();
 
-        return view('directory', compact('players', 'search'));
+        // Calculate total pending debt across all players
+        $totalPendingPayments = abs(Player::where('balance', '<', 0)->sum('balance'));
+
+        return view('directory', compact('players', 'search', 'totalPendingPayments'));
     }
 
     public function playerDetails($id)
@@ -240,13 +296,16 @@ class DashboardController extends Controller
         $selectedDate = $request->query('date', $this->getGameDate());
         $search = $request->query('search');
 
-        // Summaries for the selected date (Not affected by search)
-        $allDayTransactions = Transaction::where('game_date', $selectedDate)->get();
+        [$windowStart, $windowEnd] = $this->getGameWindow($selectedDate);
+
+        // Summaries for the selected game sheet window
+        $allDayTransactions = Transaction::with('player')->where('game_date', $selectedDate)->get();
         $totalRevenue = $allDayTransactions->sum('total_amount');
         $totalBoxes = $allDayTransactions->sum('quantity');
-        $cashCollected = Payment::whereDate('created_at', $selectedDate)->sum('amount');
+        $cashCollected = Payment::whereBetween('created_at', [$windowStart, $windowEnd])->sum('amount');
+        $playerDailySummaries = $this->buildPlayerDailySummaries($allDayTransactions, $selectedDate);
 
-        // 1. Fetch & Group Transactions (With Search)
+        // Fetch and group transactions with optional player search
         $txQuery = Transaction::with('player')->where('game_date', $selectedDate);
         if ($search) {
             $txQuery->whereHas('player', function ($q) use ($search) {
@@ -255,7 +314,6 @@ class DashboardController extends Controller
         }
         $rawTransactions = $txQuery->latest()->get();
 
-        // Group by Player and Exact Minute (Same as Dashboard)
         $groupedTransactions = $rawTransactions->groupBy(function ($item) {
             return $item->player_id . '-' . $item->created_at->format('Y-m-d H:i');
         })->map(function ($group) {
@@ -271,7 +329,7 @@ class DashboardController extends Controller
             ];
         })->values();
 
-        // Manually Paginate the grouped collection
+        // Manually paginate the grouped collection
         $txPage = $request->input('tx_page', 1);
         $txPerPage = 20;
         $transactions = new LengthAwarePaginator(
@@ -282,8 +340,8 @@ class DashboardController extends Controller
             ['path' => $request->url(), 'query' => $request->query(), 'pageName' => 'tx_page']
         );
 
-        // 2. Fetch Payments (With Search)
-        $payQuery = Payment::with('player')->whereDate('created_at', $selectedDate);
+        // Fetch paginated payments within the game sheet window with optional player search
+        $payQuery = Payment::with('player')->whereBetween('created_at', [$windowStart, $windowEnd]);
         if ($search) {
             $payQuery->whereHas('player', function ($q) use ($search) {
                 $q->where('name', 'LIKE', '%' . $search . '%');
@@ -298,14 +356,15 @@ class DashboardController extends Controller
             'cashCollected',
             'transactions',
             'payments',
-            'search'
+            'search',
+            'playerDailySummaries'
         ));
     }
 
     public function playerProfile(Request $request)
     {
         $playerId = $request->query('player_id');
-        
+
         $player = null;
         $transactions = collect();
         $payments = collect();
@@ -316,7 +375,6 @@ class DashboardController extends Controller
             $player = Player::findOrFail($playerId);
 
             $lifetimeSpent = Transaction::where('player_id', $playerId)->sum('total_amount');
-            
             $totalGames = Transaction::where('player_id', $playerId)->distinct('game_date')->count('game_date');
 
             $rawTransactions = Transaction::where('player_id', $playerId)->latest()->get();
@@ -352,5 +410,68 @@ class DashboardController extends Controller
         }
 
         return view('player-profile', compact('player', 'transactions', 'payments', 'lifetimeSpent', 'totalGames'));
+    }
+
+    public function addOpeningDebt(Request $request)
+    {
+        $request->validate([
+            'name' => 'required|string|max:255',
+            'opening_debt' => 'required|numeric|min:0',
+        ]);
+
+        DB::beginTransaction();
+
+        try {
+            $playerName = trim($request->name);
+
+            // Find existing player or create a new record with zero balance
+            $player = Player::lockForUpdate()->where('name', $playerName)->first();
+
+            if (!$player) {
+                $player = Player::create([
+                    'name' => $playerName,
+                    'balance' => 0,
+                ]);
+            }
+
+            // Deduct opening debt to store pending dues as a negative balance
+            if ($request->opening_debt > 0) {
+                $player->balance -= $request->opening_debt;
+                $player->save();
+            }
+
+            DB::commit();
+            return back()->with('success', "Opening debt recorded for {$player->name} successfully!");
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->withErrors(['error' => 'Failed to save opening debt: ' . $e->getMessage()]);
+        }
+    }
+
+    private function buildPlayerDailySummaries($transactions, string $date): array
+    {
+        return $transactions->groupBy('player_id')->map(function ($playerTxs) use ($date) {
+            $player = $playerTxs->first()->player;
+
+            // Aggregate quantities per box number for the selected game date
+            $boxes = $playerTxs->groupBy('box_number')
+                ->sortKeys()
+                ->map(function ($boxTxs, $boxNumber) {
+                    return [
+                        'box' => str_pad($boxNumber, 2, '0', STR_PAD_LEFT),
+                        'qty' => $boxTxs->sum('quantity'),
+                        'amount' => $boxTxs->sum('total_amount'),
+                    ];
+                })->values()->toArray();
+
+            return [
+                'name' => $player->name,
+                'date' => $date,
+                'boxes' => $boxes,
+                'total_squares' => $playerTxs->sum('quantity'),
+                'total_amount' => $playerTxs->sum('total_amount'),
+                'pending_due' => $player->balance < 0 ? abs($player->balance) : 0,
+            ];
+        })->toArray();
     }
 }
