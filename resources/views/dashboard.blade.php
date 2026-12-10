@@ -230,7 +230,8 @@
 
                             <div class="flex-1">
                                 <label class="block text-base font-semibold text-slate-700 mb-2">Quantity</label>
-                                <input type="number" name="quantity[]" required min="1" max="20" value="1"
+                                <input type="number" name="quantity[]" required min="1" max="20"
+                                    value="1"
                                     class="w-full px-4 py-3.5 text-xl font-bold text-center bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all placeholder:text-slate-300">
                             </div>
                         </div>
@@ -289,7 +290,8 @@
             <!-- Right: Today's Transactions Table (2/3 Width) -->
             <div
                 class="col-span-2 bg-white p-8 rounded-3xl border border-purple-100 shadow-sm min-h-[500px] flex flex-col">
-                <h2 class="text-2xl font-bold text-slate-800 mb-6 bg-green-100 px-5 py-3.5 rounded-2xl">Today's Transactions</h2>
+                <h2 class="text-2xl font-bold text-slate-800 mb-6 bg-green-100 px-5 py-3.5 rounded-2xl">Today's
+                    Transactions</h2>
 
                 <!-- Table Container with Scrollbar -->
                 <div class="flex-1 overflow-y-auto pr-2" style="max-height: 480px;">
@@ -303,6 +305,7 @@
                                 <th class="py-4 font-semibold text-center">Status</th>
                                 <th class="py-4 font-semibold text-right">Due Amount</th>
                                 <th class="py-4 font-semibold text-center">Copy</th>
+                                <th class="py-4 font-semibold text-center">Edit</th>
                             </tr>
                         </thead>
 
@@ -342,14 +345,22 @@
                                         @endif
                                     </td>
                                     <td class="py-4 text-center">
-                                        <button type="button" onclick="copyPlayerSummary({{ $transaction->player->id }}, this)"
+                                        <button type="button"
+                                            onclick="copyPlayerSummary({{ $transaction->player->id }}, this)"
                                             class="bg-emerald-50 text-emerald-700 hover:bg-emerald-600 hover:text-white border border-emerald-200 px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-all duration-200 active:scale-95 cursor-pointer">
-                                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.2"
-                                                stroke="currentColor" class="w-4 h-4">
+                                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
+                                                stroke-width="2.2" stroke="currentColor" class="w-4 h-4">
                                                 <path stroke-linecap="round" stroke-linejoin="round"
                                                     d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 011.927-.184" />
                                             </svg>
                                             <span>Copy</span>
+                                        </button>
+                                    </td>
+                                    <td class="py-4 text-center">
+                                        <button type="button"
+                                            onclick='openEditTxModal(@json($transaction->player->name), @json($transaction->items))'
+                                            class="bg-purple-50 text-purple-700 hover:bg-purple-600 hover:text-white border border-purple-200 px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1 transition-colors cursor-pointer">
+                                            Edit
                                         </button>
                                     </td>
                                 </tr>
@@ -371,7 +382,8 @@
     <div id="reset-time-modal" class="fixed inset-0 z-[120] hidden">
         <div class="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onclick="closeResetTimeModal()"></div>
 
-        <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[460px] bg-white rounded-3xl shadow-2xl flex flex-col overflow-hidden">
+        <div
+            class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[460px] bg-white rounded-3xl shadow-2xl flex flex-col overflow-hidden">
             <div class="px-8 py-6 border-b border-slate-100 flex justify-between items-center bg-slate-50">
                 <div>
                     <h3 class="text-2xl font-bold text-slate-800">Sheet Start Time</h3>
@@ -379,7 +391,8 @@
                 </div>
                 <button type="button" onclick="closeResetTimeModal()"
                     class="w-10 h-10 bg-slate-200 text-slate-500 rounded-full flex items-center justify-center hover:bg-rose-100 hover:text-rose-600 transition-colors cursor-pointer">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-6 h-6">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5"
+                        stroke="currentColor" class="w-6 h-6">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
                     </svg>
                 </button>
@@ -388,7 +401,8 @@
             <form action="{{ url('/settings/reset-time') }}" method="POST" class="p-8 flex flex-col gap-5 bg-white">
                 @csrf
                 <div>
-                    <label for="reset-time-input" class="block text-sm font-bold text-slate-700 mb-2">Daily Start / Reset Time</label>
+                    <label for="reset-time-input" class="block text-sm font-bold text-slate-700 mb-2">Daily Start / Reset
+                        Time</label>
                     <input type="time" id="reset-time-input" name="reset_time" value="{{ $resetTime }}" required
                         class="w-full px-4 py-3.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 font-bold text-xl text-slate-800 cursor-pointer">
                     <p class="text-xs text-slate-500 mt-2 font-medium">
@@ -410,6 +424,31 @@
         </div>
     </div>
 
+    <!-- Edit / Delete Transaction Modal -->
+    <div id="edit-tx-modal" class="fixed inset-0 z-[120] hidden">
+        <div class="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onclick="closeEditTxModal()"></div>
+
+        <div
+            class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[560px] bg-white rounded-3xl shadow-2xl flex flex-col overflow-hidden">
+            <div class="px-8 py-6 border-b border-slate-100 flex justify-between items-center bg-slate-50">
+                <div>
+                    <h3 class="text-2xl font-bold text-slate-800">Edit / Delete Entry</h3>
+                    <p class="text-sm text-purple-700 font-bold mt-1" id="edit-tx-player-name"></p>
+                </div>
+                <button type="button" onclick="closeEditTxModal()"
+                    class="w-10 h-10 bg-slate-200 text-slate-500 rounded-full flex items-center justify-center hover:bg-rose-100 hover:text-rose-600 transition-colors cursor-pointer">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5"
+                        stroke="currentColor" class="w-6 h-6">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+
+            <div id="edit-tx-items-container" class="p-8 flex flex-col gap-4 max-h-[65vh] overflow-y-auto bg-white">
+            </div>
+        </div>
+    </div>
+
     <!-- Unified Script for Dynamic Rows, Validation, Autocomplete, Full Screen, Settings & Clipboard -->
     <script>
         // Server data injected for offline WhatsApp clipboard formatting
@@ -426,6 +465,57 @@
             document.getElementById('reset-time-modal').classList.add('hidden');
         }
 
+        // Open modal to edit or delete individual box items in a grouped transaction
+        function openEditTxModal(playerName, items) {
+            const modal = document.getElementById('edit-tx-modal');
+            const container = document.getElementById('edit-tx-items-container');
+            const csrfToken = '{{ csrf_token() }}';
+
+            document.getElementById('edit-tx-player-name').innerText = 'Player: ' + playerName;
+            container.innerHTML = '';
+
+            items.forEach(item => {
+                const row = document.createElement('div');
+                row.className = 'p-4 bg-slate-50 rounded-2xl border border-slate-200 flex items-end gap-3';
+
+                row.innerHTML = `
+                    <form action="/transactions/${item.id}" method="POST" class="flex-1 flex items-end gap-3">
+                        <input type="hidden" name="_token" value="${csrfToken}">
+                        <input type="hidden" name="_method" value="PUT">
+                        <div class="flex-1">
+                            <label class="block text-xs font-bold text-slate-600 mb-1">Box No (00-99)</label>
+                            <input type="number" name="box_number" min="0" max="99" required value="${item.box_number}"
+                                class="w-full px-3 py-2 text-lg font-bold text-center bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500">
+                        </div>
+                        <div class="flex-1">
+                            <label class="block text-xs font-bold text-slate-600 mb-1">Quantity (1-20)</label>
+                            <input type="number" name="quantity" min="1" max="20" required value="${item.quantity}"
+                                class="w-full px-3 py-2 text-lg font-bold text-center bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500">
+                        </div>
+                        <button type="submit"
+                            class="bg-purple-600 hover:bg-purple-700 text-white font-bold px-4 py-2.5 rounded-xl text-sm transition-colors cursor-pointer">
+                            Update
+                        </button>
+                    </form>
+                    <form action="/transactions/${item.id}" method="POST" onsubmit="return confirm('Delete this box entry and adjust player balance?');">
+                        <input type="hidden" name="_token" value="${csrfToken}">
+                        <input type="hidden" name="_method" value="DELETE">
+                        <button type="submit"
+                            class="bg-rose-100 hover:bg-rose-600 text-rose-700 hover:text-white font-bold px-4 py-2.5 rounded-xl text-sm transition-colors cursor-pointer">
+                            Delete
+                        </button>
+                    </form>
+                `;
+
+                container.appendChild(row);
+            });
+
+            modal.classList.remove('hidden');
+        }
+
+        function closeEditTxModal() {
+            document.getElementById('edit-tx-modal').classList.add('hidden');
+        }
         // Copy text to clipboard with fallback for non-HTTPS local domains (.test)
         function copyToClipboard(text, btnElement) {
             if (navigator.clipboard && window.isSecureContext) {
@@ -485,75 +575,88 @@
             }, 2000);
         }
 
-        // Build formatted WhatsApp group message for the full 00-99 live board
+        // Convert numeric strings (e.g. "2026") into keycap emoji digits
+        function toEmojiDigits(str) {
+            const emojiMap = {
+                '0': '0️⃣', '1': '1️⃣', '2': '2️⃣', '3': '3️⃣', '4': '4️⃣',
+                '5': '5️⃣', '6': '6️⃣', '7': '7️⃣', '8': '8️⃣', '9': '9️⃣'
+            };
+            return String(str).replace(/\d/g, digit => emojiMap[digit] || digit);
+        }
+
+        // Build formatted WhatsApp group message for remaining 00-99 boxes
         function copyBoardStatus(btn) {
             const maxSheets = 20;
-            let totalSold = 0;
-            let rows = [];
-            let currentRow = [];
+            const [year, month, day] = GAME_DATE.split('-');
 
-            for (let i = 0; i <= 99; i++) {
-                const sold = parseInt(BOARD_STATS[i] || 0, 10);
-                const available = Math.max(0, maxSheets - sold);
-                totalSold += sold;
+            // Group remaining boxes by tens (00-09, 10-19, ..., 90-99) and omit sold-out boxes
+            let boardLines = [];
+            for (let group = 0; group < 10; group++) {
+                let groupLines = [];
 
-                const boxLabel = String(i).padStart(2, '0');
-                const availLabel = String(available).padStart(2, '0');
-                currentRow.push(available === 0 ? '----' : `${boxLabel} / ${availLabel}`);
+                for (let offset = 0; offset < 10; offset++) {
+                    const boxNum = (group * 10) + offset;
+                    const sold = parseInt(BOARD_STATS[boxNum] || 0, 10);
+                    const available = Math.max(0, maxSheets - sold);
 
-                if (currentRow.length === 5) {
-                    rows.push(currentRow.join(' | '));
-                    currentRow = [];
+                    if (available > 0) {
+                        const boxLabel = String(boxNum).padStart(2, '0');
+                        groupLines.push(`${boxLabel}/${available}`);
+                    }
+                }
+
+                if (groupLines.length > 0) {
+                    if (boardLines.length > 0) {
+                        boardLines.push('🌹🌹');
+                    }
+                    boardLines.push(...groupLines);
                 }
             }
 
-            const totalAvailable = (100 * maxSheets) - totalSold;
-            // Build the formatted WhatsApp group message with clean line breaks
+            if (boardLines.length === 0) {
+                boardLines.push('සියලුම අංක අවසන් වී ඇත.');
+            }
+
             const message = [
-                `*👸ගංගාගේ කොටු කොලේ🌹හෝමාගම / මිනිපේ*`,
-                `(call 078 4447774)`,
-                `අංක ඕන අය වට්ස්ඇප් මැසේජ් එකක් දාන්න`,
-                `මිතුරන් අතරේ පමණයි.👍`,
+                `👸ගංගාගේ කොටු කොලේ 🌹 හෝමාගම / මිනිපේ   `,
+                `ඉතිරි අංක ටික කපා ගන්න 💯 (call 078 4447774) `,
+                ` අංක ඕන අය වට්ස්ඇප් මැසේජ් එකක් දාන්න `,
+                ` *මිතුරන් අතරේ පමණයි.👍* `,
                 '',
-                `ගිනුම් විස්තර :-`,
+                ` ගිනුම් විස්තර`,
+                '',
                 `============`,
-                `006201037970000101`,
-                `PRASAD NISHANTHA VITHANAGE`,
-                `CDB FINANCE`,
-                `KOTTAWA BRANCH`,
-                `===============`,
-                `*(${GAME_DATE})*`,
-                `_(ඉතිරි අංක ටික කපා ගන්න 💯)_`,
+                `*006201037970000101*`,
+                `*PRASAD NISHANTHA VITHANAGE*`,
+                `*CDB FINANCE*`,
+                `*KOTTAWA BRANCH*`,
+                '    ',
+                `  🌞${toEmojiDigits(year)}`,
+                `        🌹${toEmojiDigits(month)}🌹`,
+                `           ${toEmojiDigits(day)}`,
                 '',
-                '```',
-                ...rows,
-                '```',
-                '',
-                `Total Sold: *${totalSold}* | Available: *${totalAvailable}*`,
-                `_(---- = Sold Out)_`,
-                `================================`,
-                '',
+                ...boardLines,
                 `*කොටු කොලේ අංක කැපු සියලුම දෙනා සවස 7 ට පෙර මුදල් ගෙවා රිසිට් පත ඉදිරිපත් කර තමන්ගේ අංකය තහවුරු කරගන්න.*🫂💰`,
-                `මුදල් නොගෙවූ සියලු දෙනාගේ අංක සවස 7 පසු වූ විට අවලංගු කරනු ලැබේ 🫂`,
+                `*මුදල් නොගෙවූ සියලු දෙනාගේ   අංක සවස 7 පසු වූ විට අවලංගු කරනු ලැබේ* 🫂`,
                 '',
                 `ගිනුම් විස්තර`,
                 `============`,
                 `106956274923`,
                 `K G N S KUBUREGEDARA`,
                 `SAMPATH BANK`,
-                `HOMAGAMA BRANCH`,
+                `HOMAGAMA BRANCH `,
                 `==========`,
                 `049200255882163`,
                 `KUBUREGEDARA NERANJALA SAROJANI`,
                 `PEOPLES BANK`,
                 `HOMAGAMA BRANCH`,
                 `==========`,
-                `006201037970000101`,
-                `PRASAD NISHANTHA VITHANAGE`,
-                `CDB FINANCE`,
-                `KOTTAWA BRANCH`,
+                `*006201037970000101*`,
+                `*PRASAD NISHANTHA VITHANAGE*`,
+                `*CDB FINANCE*`,
+                `*KOTTAWA BRANCH*`,
                 `🙏👍🤝🫂`,
-                `*💰 විස්වාසයෙන් කොටු කපා ගන්න💯*`
+                `💰 *විස්වාසයෙන් කොටු කපා ගන්න*💯`
             ].join('\n');
 
             copyToClipboard(message, btn);
@@ -569,18 +672,20 @@
             );
 
             const lines = [
-                `*Daily Game Summary - ${summary.date}*`,
-                `Player: *${summary.name}*`,
+                `*දිනය :  ${summary.date}*`,
+                `නම : *${summary.name}*`,
                 '',
-                'Boxes Bought:',
+                'කැපූ කොටු ප්‍රමාණය:',
                 ...boxLines,
                 '',
-                `Total Squares: *${summary.total_squares}*`,
-                `Total Amount: *Rs. ${Number(summary.total_amount).toLocaleString('en-US', { minimumFractionDigits: 2 })}*`
+                `මුළු කොටු ගණන : *${summary.total_squares}*`,
+                `අද දිනට අදාළ මුදල : *Rs. ${Number(summary.total_amount).toLocaleString('en-US', { minimumFractionDigits: 2 })}*`
             ];
 
             if (summary.pending_due > 0) {
-                lines.push(`Total Pending Due: *Rs. ${Number(summary.pending_due).toLocaleString('en-US', { minimumFractionDigits: 2 })}*`);
+                lines.push(
+                    `ගෙවිය යුතු මුළු මුදල (ණය ඇතුළුව) : *Rs. ${Number(summary.pending_due).toLocaleString('en-US', { minimumFractionDigits: 2 })}*`
+                    );
             } else {
                 lines.push(`Account Status: *Cleared*`);
             }
@@ -622,7 +727,8 @@
                 });
 
                 const totalAmount = totalQuantity * UNIT_PRICE;
-                document.getElementById('total-bill-display').innerText = 'Rs. ' + totalAmount.toLocaleString('en-US');
+                document.getElementById('total-bill-display').innerText = 'Rs. ' + totalAmount.toLocaleString(
+                    'en-US');
             }
 
             // Enforce numeric bounds for box numbers (00-99) and sheet quantities (1-20)
@@ -702,7 +808,9 @@
                 items.forEach((item, index) => {
                     if (index === currentFocusIndex) {
                         item.classList.add('bg-purple-100');
-                        item.scrollIntoView({ block: 'nearest' });
+                        item.scrollIntoView({
+                            block: 'nearest'
+                        });
                     } else {
                         item.classList.remove('bg-purple-100');
                     }
