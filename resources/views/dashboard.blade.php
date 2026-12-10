@@ -498,8 +498,8 @@
                 totalSold += sold;
 
                 const boxLabel = String(i).padStart(2, '0');
-                const availLabel = available === 0 ? 'XX' : String(available).padStart(2, '0');
-                currentRow.push(`${boxLabel}:${availLabel}`);
+                const availLabel = String(available).padStart(2, '0');
+                currentRow.push(available === 0 ? '----' : `${boxLabel} / ${availLabel}`);
 
                 if (currentRow.length === 5) {
                     rows.push(currentRow.join(' | '));
@@ -508,16 +508,52 @@
             }
 
             const totalAvailable = (100 * maxSheets) - totalSold;
+            // Build the formatted WhatsApp group message with clean line breaks
             const message = [
-                `*LIVE BOARD STATUS (${GAME_DATE})*`,
-                `_(Remaining Sheets per Box)_`,
+                `*👸ගංගාගේ කොටු කොලේ🌹හෝමාගම / මිනිපේ*`,
+                `(call 078 4447774)`,
+                `අංක ඕන අය වට්ස්ඇප් මැසේජ් එකක් දාන්න`,
+                `මිතුරන් අතරේ පමණයි.👍`,
+                '',
+                `ගිනුම් විස්තර :-`,
+                `============`,
+                `006201037970000101`,
+                `PRASAD NISHANTHA VITHANAGE`,
+                `CDB FINANCE`,
+                `KOTTAWA BRANCH`,
+                `===============`,
+                `*(${GAME_DATE})*`,
+                `_(ඉතිරි අංක ටික කපා ගන්න 💯)_`,
                 '',
                 '```',
                 ...rows,
                 '```',
                 '',
                 `Total Sold: *${totalSold}* | Available: *${totalAvailable}*`,
-                `_(XX = Sold Out)_`
+                `_(---- = Sold Out)_`,
+                `================================`,
+                '',
+                `*කොටු කොලේ අංක කැපු සියලුම දෙනා සවස 7 ට පෙර මුදල් ගෙවා රිසිට් පත ඉදිරිපත් කර තමන්ගේ අංකය තහවුරු කරගන්න.*🫂💰`,
+                `මුදල් නොගෙවූ සියලු දෙනාගේ අංක සවස 7 පසු වූ විට අවලංගු කරනු ලැබේ 🫂`,
+                '',
+                `ගිනුම් විස්තර`,
+                `============`,
+                `106956274923`,
+                `K G N S KUBUREGEDARA`,
+                `SAMPATH BANK`,
+                `HOMAGAMA BRANCH`,
+                `==========`,
+                `049200255882163`,
+                `KUBUREGEDARA NERANJALA SAROJANI`,
+                `PEOPLES BANK`,
+                `HOMAGAMA BRANCH`,
+                `==========`,
+                `006201037970000101`,
+                `PRASAD NISHANTHA VITHANAGE`,
+                `CDB FINANCE`,
+                `KOTTAWA BRANCH`,
+                `🙏👍🤝🫂`,
+                `*💰 විස්වාසයෙන් කොටු කපා ගන්න💯*`
             ].join('\n');
 
             copyToClipboard(message, btn);
